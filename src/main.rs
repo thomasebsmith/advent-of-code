@@ -11,6 +11,7 @@ mod year2022;
 mod year2023;
 mod year2024;
 mod year2025;
+mod year2026;
 
 use std::env;
 use std::error::Error;
@@ -48,6 +49,7 @@ fn parse_args_and_run() -> Result<(), Box<dyn Error>> {
         2023 => year2023::run,
         2024 => year2024::run,
         2025 => year2025::run,
+        2026 => year2026::run,
         _ => Err(invalid_input("Invalid year"))?,
     };
 
