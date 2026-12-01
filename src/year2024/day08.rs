@@ -27,7 +27,7 @@ fn gcd(this: isize, other: isize) -> isize {
     // Assuming two's complement, the number created by the shift
     // is positive for all numbers except gcd = abs(min value)
     // The call to .abs() causes a panic in debug mode
-    if m == isize::min_value() || n == isize::min_value() {
+    if m == isize::MIN || n == isize::MIN {
         return (1isize << shift).abs();
     }
 
