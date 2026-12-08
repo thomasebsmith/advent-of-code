@@ -10,14 +10,6 @@ pub struct LinearEquations {
     equations: Vec<Vec<Num>>,
 }
 
-fn num_to_string(num: Num) -> String {
-    if num.is_integer() {
-        num.to_integer().to_string()
-    } else {
-        format!("{}/{}", num.numer(), num.denom())
-    }
-}
-
 impl LinearEquations {
     pub fn new() -> Self {
         Self {
@@ -90,139 +82,127 @@ impl LinearEquations {
         self.add(eq_id_to_modify, eq_id_to_modify, multiplier - Num::ONE);
     }
 
-    fn debug_print_eqs(&self, pretty: bool) {
-        for eq in self.equations.iter() {
-            let num_variables = self.variable_names_by_id.len();
-            for (i, &v) in eq.iter().enumerate().take(num_variables) {
-                if pretty {
-                    if v != Num::ZERO {
-                        let name = &self.variable_names_by_id[i];
-                        print!("{}{name} + ", num_to_string(v));
-                    }
-                } else {
-                    print!("{}\t", num_to_string(v));
-                }
-            }
-            if pretty {
-                println!("{} = 0", num_to_string(eq[num_variables]));
-            } else {
-                println!("{}", num_to_string(eq[num_variables]));
-            }
-        }
-        println!();
+    fn swap(&mut self, eq_id_1: usize, eq_id_2: usize) {
+        self.equations.swap(eq_id_1, eq_id_2)
     }
 
-    fn order_equations(&mut self) {
+    fn to_row_echelon_form(&mut self) {
         assert!(!self.equations.is_empty());
         assert!(!self.variable_names_by_id.is_empty());
 
-        self.debug_print_eqs(false);
-
         let num_variables = self.variable_names_by_id.len();
+        let num_equations = self.equations.len();
 
-        // TODO: Not very efficient
+        let mut equation_id = 0usize;
+        let mut variable_id = 0usize;
 
-        while self.equations.len() < num_variables {
-            self.equations.push(vec![Num::ZERO; num_variables + 1]);
-        }
-
-        for equation_id in 0..num_variables {
-            let equation = &self.equations[equation_id];
-            if equation[equation_id] == Num::ZERO {
-                let mut to_add_eq_id = Option::<usize>::None;
-                for (other_eq_id, other_eq) in self.equations.iter().enumerate()
+        while equation_id < num_equations && variable_id < num_variables {
+            // Find a row with a non-zero value for the variable and move it
+            // to its proper position
+            let mut to_swap_id = equation_id;
+            for candidate_to_swap_id in equation_id..num_equations {
+                if self.equations[candidate_to_swap_id][variable_id]
+                    != Num::ZERO
                 {
-                    if other_eq[equation_id] != Num::ZERO {
-                        to_add_eq_id = Some(other_eq_id);
-                        break;
+                    to_swap_id = candidate_to_swap_id;
+                    break;
+                }
+            }
+            self.swap(equation_id, to_swap_id);
+
+            // If there is no such row, move to the next variable (but try to
+            // use the same row)
+            if self.equations[equation_id][variable_id] == Num::ZERO {
+                variable_id += 1;
+                continue;
+            }
+
+            for lower_eq_id in equation_id + 1..num_equations {
+                let multiplier = -self.equations[lower_eq_id][variable_id]
+                    / self.equations[equation_id][variable_id];
+                self.add(lower_eq_id, equation_id, multiplier);
+            }
+
+            variable_id += 1;
+            equation_id += 1;
+        }
+    }
+
+    fn to_reduced_row_echelon_form(&mut self) {
+        // Precondition: Call to_row_echelon_form first
+        assert!(!self.equations.is_empty());
+        let num_variables = self.variable_names_by_id.len();
+
+        let mut equation_by_variable = HashMap::<usize, usize>::new();
+        let mut variable_by_equation = HashMap::<usize, usize>::new();
+
+        for (equation_id, equation) in self.equations.iter().enumerate() {
+            for (variable_id, &variable) in
+                equation.iter().enumerate().take(num_variables)
+            {
+                if variable != Num::ZERO {
+                    equation_by_variable.insert(variable_id, equation_id);
+                    variable_by_equation.insert(equation_id, variable_id);
+                    break;
+                }
+            }
+        }
+
+        for equation_id in (0..equation_by_variable.len()).rev() {
+            let variable_id = *variable_by_equation.get(&equation_id).unwrap();
+            let cur_value = self.equations[equation_id][variable_id];
+            self.multiply(equation_id, Num::ONE / cur_value);
+
+            for variable_to_zero_id in (variable_id + 1)..num_variables {
+                let cur_value =
+                    self.equations[equation_id][variable_to_zero_id];
+                if cur_value != Num::ZERO {
+                    if let Some(&to_subtract_id) =
+                        equation_by_variable.get(&variable_to_zero_id)
+                    {
+                        self.add(
+                            equation_id,
+                            to_subtract_id,
+                            -Num::ONE * cur_value,
+                        );
                     }
                 }
-                let to_add_eq_id = to_add_eq_id.unwrap();
-                self.add(
-                    equation_id,
-                    to_add_eq_id,
-                    Num::ONE / self.equations[to_add_eq_id][equation_id],
-                );
-            } else {
-                self.multiply(equation_id, Num::ONE / equation[equation_id]);
             }
         }
-
-        println!("After order_equations:");
-        self.debug_print_eqs(false);
-    }
-
-    fn to_mostly_row_echelon_form(&mut self) {
-        // Precondition: Call order_equations first
-        assert!(!self.equations.is_empty());
-        assert!(!self.variable_names_by_id.is_empty());
-        let num_variables = self.variable_names_by_id.len();
-
-        for equation_id in 0..num_variables {
-            for variable_to_zero_id in 0..equation_id {
-                let cur_value =
-                    self.equations[equation_id][variable_to_zero_id];
-                if cur_value != Num::ZERO {
-                    self.add(
-                        equation_id,
-                        variable_to_zero_id,
-                        -Num::ONE * cur_value,
-                    );
-                }
-            }
-            let cur_variable_value = self.equations[equation_id][equation_id];
-            if cur_variable_value == Num::ZERO {
-                // Zero out the row
-                self.multiply(equation_id, Num::ZERO);
-            } else {
-                self.multiply(equation_id, Num::ONE / cur_variable_value);
-            }
-        }
-
-        println!("After ref:");
-        self.debug_print_eqs(false);
-    }
-
-    fn to_mostly_reduced_row_echelon_form(&mut self) {
-        // Precondition: Call to_mostly_row_echelon_form first
-        assert!(!self.equations.is_empty());
-        let num_variables = self.variable_names_by_id.len();
-
-        for equation_id in (0..num_variables).rev() {
-            for variable_to_zero_id in (equation_id + 1)..num_variables {
-                let cur_value =
-                    self.equations[equation_id][variable_to_zero_id];
-                if cur_value != Num::ZERO {
-                    self.add(
-                        equation_id,
-                        variable_to_zero_id,
-                        -Num::ONE * cur_value,
-                    );
-                }
-            }
-        }
-
-        println!("After rref:");
-        self.debug_print_eqs(false);
     }
 
     pub fn solve(&mut self) -> HashMap<String, Num> {
-        self.order_equations();
-        self.to_mostly_row_echelon_form();
-        self.to_mostly_reduced_row_echelon_form();
+        self.to_row_echelon_form();
+        self.to_reduced_row_echelon_form();
+        let num_variables = self.variable_names_by_id.len();
 
         let mut result = HashMap::<String, Num>::new();
 
-        let num_variables = self.variable_names_by_id.len();
-        for variable_id in 0..num_variables {
-            if self.equations[variable_id][variable_id] != Num::ZERO {
-                let variable_name =
-                    self.variable_names_by_id[variable_id].clone();
-                result.insert(
-                    variable_name,
-                    -Num::ONE * self.equations[variable_id][num_variables],
-                );
+        'outer: for (equation_id, equation) in self.equations.iter().enumerate()
+        {
+            let mut pivot_variable_id = num_variables;
+            for (variable_id, &variable) in
+                equation.iter().enumerate().take(num_variables)
+            {
+                if variable != Num::ZERO {
+                    if pivot_variable_id == num_variables {
+                        pivot_variable_id = variable_id;
+                    } else {
+                        continue 'outer;
+                    }
+                }
             }
+
+            if pivot_variable_id == num_variables {
+                continue;
+            }
+
+            let variable_name =
+                self.variable_names_by_id[pivot_variable_id].clone();
+            result.insert(
+                variable_name,
+                -Num::ONE * self.equations[equation_id][num_variables],
+            );
         }
 
         result
