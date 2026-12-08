@@ -3,6 +3,7 @@
 #![feature(linked_list_cursors)]
 
 mod cellmap;
+mod equations;
 mod errors;
 mod iter;
 mod parse;
