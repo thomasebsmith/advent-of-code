@@ -159,10 +159,29 @@ pub struct CellMap<C> {
 
 impl<C: Cell> CellMap<C> {
     pub fn new<R: io::Read>(reader: io::BufReader<R>) -> io::Result<Self> {
+        Self::from_result_iter(reader.lines())
+    }
+
+    pub fn from_iter<I>(lines: I) -> io::Result<Self>
+    where
+        I: Iterator,
+        I::Item: AsRef<str>,
+    {
+        Self::from_result_iter(
+            lines.map(|line| io::Result::<I::Item>::Ok(line)),
+        )
+    }
+
+    pub fn from_result_iter<I, R>(lines: I) -> io::Result<Self>
+    where
+        I: Iterator<Item = io::Result<R>>,
+        R: AsRef<str>,
+    {
         let mut width: Option<isize> = None;
         let mut layout = Vec::<Vec<C>>::new();
-        for line in reader.lines() {
+        for line in lines {
             let line_layout = line?
+                .as_ref()
                 .chars()
                 .map(|ch| {
                     C::from_char(ch).ok_or_else(|| {
@@ -205,9 +224,11 @@ impl<C> CellMap<C> {
         self.height
     }
 
-    pub fn all_positions(&self) -> impl Iterator<Item = Position> {
-        (0..self.height).flat_map(move |row| {
-            (0..self.width).map(move |col| Position { row, col })
+    pub fn all_positions(&self) -> impl Iterator<Item = Position> + 'static {
+        let height = self.height;
+        let width = self.width;
+        (0..height).flat_map(move |row| {
+            (0..width).map(move |col| Position { row, col })
         })
     }
 
