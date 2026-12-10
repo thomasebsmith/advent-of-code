@@ -58,7 +58,6 @@ pub enum Direction {
 }
 
 impl Direction {
-    #[allow(dead_code)]
     pub const ALL: [Self; 4] = [Self::Up, Self::Down, Self::Left, Self::Right];
 
     pub fn turn_direction(self, other: Self) -> Self {
@@ -99,6 +98,15 @@ impl Direction {
             Self::Right => Self::Up,
         }
     }
+
+    pub fn reverse(self) -> Self {
+        match self {
+            Self::Up => Self::Down,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
 }
 
 impl Position {
@@ -126,7 +134,7 @@ impl Position {
         ]
     }
 
-    #[allow(dead_code)]
+    // Guaranteed to be in up, down, left, right order. Do not change!
     pub fn four_neighbors(self) -> [Self; 4] {
         [
             self.move_one(Direction::Up),
