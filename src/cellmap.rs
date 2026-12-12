@@ -164,17 +164,19 @@ impl<C: Cell> CellMap<C> {
 
     pub fn from_iter<I>(lines: I) -> io::Result<Self>
     where
-        I: Iterator,
+        I: IntoIterator,
         I::Item: AsRef<str>,
     {
         Self::from_result_iter(
-            lines.map(|line| io::Result::<I::Item>::Ok(line)),
+            lines
+                .into_iter()
+                .map(|line| io::Result::<I::Item>::Ok(line)),
         )
     }
 
     pub fn from_result_iter<I, R>(lines: I) -> io::Result<Self>
     where
-        I: Iterator<Item = io::Result<R>>,
+        I: IntoIterator<Item = io::Result<R>>,
         R: AsRef<str>,
     {
         let mut width: Option<isize> = None;
